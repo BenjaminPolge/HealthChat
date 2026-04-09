@@ -43,7 +43,7 @@ const DEFAULT_PROFILE: UserProfile = {
 const DEFAULT_CONFIG: AIConfig = {
   provider: 'openai',
   openaiApiKey: '',
-  openaiModel: 'gpt-4.1',
+  openaiModel: 'gpt-5.4',
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'llama3',
 }
