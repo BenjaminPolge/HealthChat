@@ -507,7 +507,7 @@ function App() {
         body: JSON.stringify({
           model: config.openaiModel,
           messages: apiMessages,
-          max_tokens: 2048,
+          max_completion_tokens: 2048,
         }),
       })
 
