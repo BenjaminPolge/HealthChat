@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { Settings, Paperclip, Send, X, User, Bot, AlertTriangle } from 'lucide-react'
+import { Settings, Paperclip, Send, X, User, Bot, AlertTriangle, Plus, MessageSquare, Trash2, Menu, PanelLeftClose, Edit3, Check } from 'lucide-react'
 import './App.css'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -31,6 +31,13 @@ interface ChatMessage {
   images?: ChatImage[]
 }
 
+interface Chat {
+  id: string
+  title: string
+  messages: ChatMessage[]
+  createdAt: number
+}
+
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const DEFAULT_PROFILE: UserProfile = {
@@ -46,6 +53,27 @@ const DEFAULT_CONFIG: AIConfig = {
   openaiModel: 'gpt-5.4',
   ollamaUrl: 'http://localhost:11434',
   ollamaModel: 'llama3',
+}
+
+function generateId(): string {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8)
+}
+
+function generateTitle(messages: ChatMessage[]): string {
+  const firstUserMsg = messages.find((m) => m.role === 'user')
+  if (!firstUserMsg) return 'Nouvelle conversation'
+  const text = firstUserMsg.content.trim()
+  if (text.length <= 40) return text
+  return text.slice(0, 40) + '…'
+}
+
+function createNewChat(): Chat {
+  return {
+    id: generateId(),
+    title: 'Nouvelle conversation',
+    messages: [],
+    createdAt: Date.now(),
+  }
 }
 
 function getSystemPrompt(profile: UserProfile): string {
@@ -340,7 +368,7 @@ function MessageBubble({ message }: { message: ChatMessage }) {
       </div>
 
       <div
-        className={`max-w-xs sm:max-w-sm md:max-w-md rounded-2xl px-4 py-2.5 ${
+        className={`max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg xl:max-w-xl rounded-2xl px-4 py-2.5 ${
           isUser
             ? 'bg-blue-600 text-white rounded-tr-sm'
             : 'bg-gray-100 text-gray-800 rounded-tl-sm'
@@ -359,6 +387,150 @@ function MessageBubble({ message }: { message: ChatMessage }) {
           </div>
         )}
         <p className="text-sm whitespace-pre-wrap leading-relaxed">{message.content}</p>
+      </div>
+    </div>
+  )
+}
+
+// ─── Sidebar ─────────────────────────────────────────────────────────────────
+
+function Sidebar({
+  chats,
+  activeChatId,
+  onSelectChat,
+  onNewChat,
+  onDeleteChat,
+  onRenameChat,
+  onClose,
+  onOpenSettings,
+}: {
+  chats: Chat[]
+  activeChatId: string
+  onSelectChat: (id: string) => void
+  onNewChat: () => void
+  onDeleteChat: (id: string) => void
+  onRenameChat: (id: string, title: string) => void
+  onClose: () => void
+  onOpenSettings: () => void
+}) {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+
+  const sortedChats = [...chats].sort((a, b) => b.createdAt - a.createdAt)
+
+  const startRename = (chat: Chat) => {
+    setEditingId(chat.id)
+    setEditTitle(chat.title)
+  }
+
+  const confirmRename = () => {
+    if (editingId && editTitle.trim()) {
+      onRenameChat(editingId, editTitle.trim())
+    }
+    setEditingId(null)
+  }
+
+  return (
+    <div className="flex flex-col h-full bg-gray-900 text-white">
+      {/* Sidebar Header */}
+      <div className="p-3 flex items-center justify-between border-b border-gray-700">
+        <span className="text-sm font-semibold text-gray-300">Conversations</span>
+        <button
+          onClick={onClose}
+          className="lg:hidden w-8 h-8 rounded-lg hover:bg-gray-700 flex items-center justify-center transition-colors"
+          aria-label="Fermer le menu"
+        >
+          <PanelLeftClose size={18} className="text-gray-400" />
+        </button>
+      </div>
+
+      {/* New Chat Button */}
+      <div className="p-3">
+        <button
+          onClick={() => { onNewChat(); onClose(); }}
+          className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg border border-gray-600 hover:bg-gray-700 transition-colors text-sm font-medium text-gray-200"
+        >
+          <Plus size={16} />
+          Nouvelle conversation
+        </button>
+      </div>
+
+      {/* Chat List */}
+      <div className="flex-1 overflow-y-auto px-3 space-y-1">
+        {sortedChats.length === 0 && (
+          <p className="text-xs text-gray-500 text-center py-4">Aucune conversation</p>
+        )}
+        {sortedChats.map((chat) => (
+          <div
+            key={chat.id}
+            className={`group flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer transition-colors ${
+              chat.id === activeChatId
+                ? 'bg-gray-700 text-white'
+                : 'text-gray-400 hover:bg-gray-800 hover:text-gray-200'
+            }`}
+            onClick={() => {
+              if (editingId !== chat.id) {
+                onSelectChat(chat.id)
+                onClose()
+              }
+            }}
+          >
+            <MessageSquare size={16} className="flex-shrink-0" />
+            {editingId === chat.id ? (
+              <div className="flex-1 flex items-center gap-1">
+                <input
+                  type="text"
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') confirmRename()
+                    if (e.key === 'Escape') setEditingId(null)
+                  }}
+                  className="flex-1 bg-gray-600 text-white text-sm rounded px-1.5 py-0.5 outline-none"
+                  autoFocus
+                  onClick={(e) => e.stopPropagation()}
+                />
+                <button
+                  onClick={(e) => { e.stopPropagation(); confirmRename(); }}
+                  className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-600"
+                >
+                  <Check size={14} />
+                </button>
+              </div>
+            ) : (
+              <>
+                <span className="flex-1 text-sm truncate">{chat.title}</span>
+                <div className="hidden group-hover:flex items-center gap-0.5">
+                  <button
+                    onClick={(e) => { e.stopPropagation(); startRename(chat); }}
+                    className="w-6 h-6 flex items-center justify-center rounded hover:bg-gray-600"
+                    aria-label="Renommer"
+                  >
+                    <Edit3 size={13} />
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); onDeleteChat(chat.id); }}
+                    className="w-6 h-6 flex items-center justify-center rounded hover:bg-red-600/50"
+                    aria-label="Supprimer"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Sidebar Footer */}
+      <div className="p-3 border-t border-gray-700">
+        <button
+          onClick={() => { onOpenSettings(); onClose(); }}
+          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-700 transition-colors text-sm text-gray-400 hover:text-gray-200"
+        >
+          <Settings size={16} />
+          Paramètres
+        </button>
       </div>
     </div>
   )
@@ -383,12 +555,39 @@ function TypingIndicator() {
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
 
+function migrateOldChat(): Chat[] {
+  const oldMessages = loadFromStorage<ChatMessage[]>('hc_messages', [])
+  if (oldMessages.length > 0) {
+    const chat: Chat = {
+      id: generateId(),
+      title: generateTitle(oldMessages),
+      messages: oldMessages,
+      createdAt: Date.now() - 1000,
+    }
+    localStorage.removeItem('hc_messages')
+    return [chat]
+  }
+  return []
+}
+
 function App() {
   const [profile, setProfile] = useState<UserProfile>(() => loadFromStorage('hc_profile', DEFAULT_PROFILE))
   const [config, setConfig] = useState<AIConfig>(() => loadFromStorage('hc_config', DEFAULT_CONFIG))
-  const [messages, setMessages] = useState<ChatMessage[]>(() => loadFromStorage('hc_messages', []))
+  const [chats, setChats] = useState<Chat[]>(() => {
+    const stored = loadFromStorage<Chat[]>('hc_chats', [])
+    if (stored.length > 0) return stored
+    return migrateOldChat()
+  })
+  const [activeChatId, setActiveChatId] = useState<string>(() => {
+    const stored = loadFromStorage<string>('hc_active_chat', '')
+    if (stored) return stored
+    const storedChats = loadFromStorage<Chat[]>('hc_chats', [])
+    if (storedChats.length > 0) return storedChats[0].id
+    return ''
+  })
   const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem('hc_profile'))
   const [showSettings, setShowSettings] = useState(false)
+  const [showSidebar, setShowSidebar] = useState(false)
   const [input, setInput] = useState('')
   const [attachedImages, setAttachedImages] = useState<ChatImage[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -398,15 +597,23 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
+  const activeChat = chats.find((c) => c.id === activeChatId)
+  const messages = activeChat?.messages ?? []
+
   // Auto-scroll to bottom
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, isLoading])
 
-  // Save messages to localStorage
+  // Save chats to localStorage
   useEffect(() => {
-    saveToStorage('hc_messages', messages)
-  }, [messages])
+    saveToStorage('hc_chats', chats)
+  }, [chats])
+
+  // Save active chat id
+  useEffect(() => {
+    saveToStorage('hc_active_chat', activeChatId)
+  }, [activeChatId])
 
   // Auto-resize textarea
   useEffect(() => {
@@ -415,6 +622,71 @@ function App() {
       textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 120) + 'px'
     }
   }, [input])
+
+  // Close sidebar on Escape
+  useEffect(() => {
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowSidebar(false)
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [])
+
+  // ─── Chat management ────────────────────────────────────────────────────
+
+  const updateActiveMessages = (updater: (prev: ChatMessage[]) => ChatMessage[]) => {
+    setChats((prev) =>
+      prev.map((chat) => {
+        if (chat.id !== activeChatId) return chat
+        const newMessages = updater(chat.messages)
+        return {
+          ...chat,
+          messages: newMessages,
+          title: chat.title === 'Nouvelle conversation' ? generateTitle(newMessages) : chat.title,
+        }
+      })
+    )
+  }
+
+  const handleNewChat = () => {
+    const chat = createNewChat()
+    setChats((prev) => [...prev, chat])
+    setActiveChatId(chat.id)
+    setInput('')
+    setAttachedImages([])
+    setError(null)
+    textareaRef.current?.focus()
+  }
+
+  const handleDeleteChat = (id: string) => {
+    setChats((prev) => {
+      const remaining = prev.filter((c) => c.id !== id)
+      if (id === activeChatId) {
+        if (remaining.length > 0) {
+          const sorted = [...remaining].sort((a, b) => b.createdAt - a.createdAt)
+          setActiveChatId(sorted[0].id)
+        } else {
+          const newChat = createNewChat()
+          remaining.push(newChat)
+          setActiveChatId(newChat.id)
+        }
+      }
+      return remaining
+    })
+  }
+
+  const handleRenameChat = (id: string, title: string) => {
+    setChats((prev) => prev.map((c) => (c.id === id ? { ...c, title } : c)))
+  }
+
+  const handleSelectChat = (id: string) => {
+    setActiveChatId(id)
+    setInput('')
+    setAttachedImages([])
+    setError(null)
+  }
+
+  // ─── Profile & Config ───────────────────────────────────────────────────
 
   const handleSaveProfile = (newProfile: UserProfile) => {
     setProfile(newProfile)
@@ -429,13 +701,17 @@ function App() {
   const handleOnboardingSave = () => {
     saveToStorage('hc_profile', profile)
     setShowOnboarding(false)
+    if (chats.length === 0) {
+      handleNewChat()
+    }
   }
 
   const handleClearChat = () => {
-    setMessages([])
-    saveToStorage('hc_messages', [])
+    updateActiveMessages(() => [])
     setShowSettings(false)
   }
+
+  // ─── Images ─────────────────────────────────────────────────────────────
 
   const handleImageAttach = () => {
     fileInputRef.current?.click()
@@ -464,13 +740,14 @@ function App() {
       reader.readAsDataURL(file)
     })
 
-    // Reset input so same file can be re-selected
     e.target.value = ''
   }
 
   const removeImage = (index: number) => {
     setAttachedImages((prev) => prev.filter((_, i) => i !== index))
   }
+
+  // ─── API calls ──────────────────────────────────────────────────────────
 
   const sendToOpenAI = useCallback(
     async (allMessages: ChatMessage[]) => {
@@ -560,15 +837,25 @@ function App() {
     [config.ollamaUrl, config.ollamaModel, profile]
   )
 
+  // ─── Send message ───────────────────────────────────────────────────────
+
   const handleSend = async () => {
     const trimmed = input.trim()
     if (!trimmed && attachedImages.length === 0) return
     if (isLoading) return
 
-    // Check config
     if (config.provider === 'openai' && !config.openaiApiKey) {
-      setError('Veuillez configurer votre clé API OpenAI dans les paramètres (⚙️).')
+      setError('Veuillez configurer votre clé API OpenAI dans les paramètres.')
       return
+    }
+
+    // Auto-create a chat if none exists
+    let chatId = activeChatId
+    if (!activeChat) {
+      const newChat = createNewChat()
+      setChats((prev) => [...prev, newChat])
+      chatId = newChat.id
+      setActiveChatId(chatId)
     }
 
     const userMessage: ChatMessage = {
@@ -577,21 +864,41 @@ function App() {
       images: attachedImages.length > 0 ? [...attachedImages] : undefined,
     }
 
-    const updatedMessages = [...messages, userMessage]
-    setMessages(updatedMessages)
+    // Add user message
+    setChats((prev) =>
+      prev.map((chat) => {
+        if (chat.id !== chatId) return chat
+        const newMessages = [...chat.messages, userMessage]
+        return {
+          ...chat,
+          messages: newMessages,
+          title: chat.title === 'Nouvelle conversation' ? generateTitle(newMessages) : chat.title,
+        }
+      })
+    )
+
     setInput('')
     setAttachedImages([])
     setError(null)
     setIsLoading(true)
 
     try {
+      const currentChat = chats.find((c) => c.id === chatId)
+      const allMessages = [...(currentChat?.messages ?? []), userMessage]
+
       const reply =
         config.provider === 'openai'
-          ? await sendToOpenAI(updatedMessages)
-          : await sendToOllama(updatedMessages)
+          ? await sendToOpenAI(allMessages)
+          : await sendToOllama(allMessages)
 
       const assistantMessage: ChatMessage = { role: 'assistant', content: reply }
-      setMessages((prev) => [...prev, assistantMessage])
+      setChats((prev) =>
+        prev.map((chat) =>
+          chat.id === chatId
+            ? { ...chat, messages: [...chat.messages, assistantMessage] }
+            : chat
+        )
+      )
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erreur inconnue'
       setError(errorMessage)
@@ -607,130 +914,194 @@ function App() {
     }
   }
 
+  // ─── Render ─────────────────────────────────────────────────────────────
+
   return (
-    <div className="flex flex-col h-screen bg-gray-50">
-      {/* Header */}
-      <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between flex-shrink-0">
-        <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center">
-            <Bot size={20} className="text-white" />
+    <div className="flex h-screen bg-gray-50 overflow-hidden">
+      {/* Desktop Sidebar (always visible on lg+) */}
+      <aside className="hidden lg:flex w-72 flex-shrink-0">
+        <Sidebar
+          chats={chats}
+          activeChatId={activeChatId}
+          onSelectChat={handleSelectChat}
+          onNewChat={handleNewChat}
+          onDeleteChat={handleDeleteChat}
+          onRenameChat={handleRenameChat}
+          onClose={() => {}}
+          onOpenSettings={() => setShowSettings(true)}
+        />
+      </aside>
+
+      {/* Mobile Sidebar Overlay */}
+      {showSidebar && (
+        <div className="lg:hidden fixed inset-0 z-40 flex">
+          <div className="w-72 flex-shrink-0 shadow-xl">
+            <Sidebar
+              chats={chats}
+              activeChatId={activeChatId}
+              onSelectChat={handleSelectChat}
+              onNewChat={handleNewChat}
+              onDeleteChat={handleDeleteChat}
+              onRenameChat={handleRenameChat}
+              onClose={() => setShowSidebar(false)}
+              onOpenSettings={() => setShowSettings(true)}
+            />
           </div>
-          <div>
-            <h1 className="text-base font-semibold text-gray-800">HealthChat</h1>
-            <p className="text-xs text-gray-400">Assistant santé IA</p>
-          </div>
-        </div>
-        <button
-          onClick={() => setShowSettings(true)}
-          className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
-          aria-label="Paramètres"
-        >
-          <Settings size={18} className="text-gray-600" />
-        </button>
-      </header>
-
-      {/* Messages */}
-      <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {messages.length === 0 && !isLoading && (
-          <div className="flex flex-col items-center justify-center h-full text-center px-6">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center mb-4">
-              <Bot size={32} className="text-white" />
-            </div>
-            <h2 className="text-lg font-semibold text-gray-700 mb-2">
-              Bonjour{profile.firstName ? ` ${profile.firstName}` : ''} !
-            </h2>
-            <p className="text-sm text-gray-500 max-w-sm">
-              Posez-moi vos questions de santé. Vous pouvez aussi joindre des images (radios, photos) pour une analyse visuelle.
-            </p>
-          </div>
-        )}
-
-        {messages.map((msg, i) => (
-          <MessageBubble key={i} message={msg} />
-        ))}
-
-        {isLoading && <TypingIndicator />}
-
-        {error && (
-          <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 flex items-start gap-2">
-            <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </main>
-
-      {/* Image Preview */}
-      {attachedImages.length > 0 && (
-        <div className="bg-white border-t border-gray-200 px-4 py-2 flex gap-2 overflow-x-auto flex-shrink-0">
-          {attachedImages.map((img, i) => (
-            <div key={i} className="relative flex-shrink-0">
-              <img
-                src={img.preview}
-                alt="Aperçu"
-                className="w-16 h-16 rounded-lg object-cover border border-gray-200"
-              />
-              <button
-                onClick={() => removeImage(i)}
-                className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600"
-              >
-                <X size={12} />
-              </button>
-            </div>
-          ))}
+          <div
+            className="flex-1 bg-black/30"
+            onClick={() => setShowSidebar(false)}
+          />
         </div>
       )}
 
-      {/* Input Area */}
-      <div className="bg-white border-t border-gray-200 px-4 py-3 flex-shrink-0">
-        <div className="flex items-end gap-2 max-w-3xl mx-auto">
-          <button
-            onClick={handleImageAttach}
-            className="flex-shrink-0 w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
-            aria-label="Joindre une image"
-          >
-            <Paperclip size={18} className="text-gray-600" />
-          </button>
+      {/* Main Chat Panel */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setShowSidebar(true)}
+              className="lg:hidden w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+              aria-label="Ouvrir le menu"
+            >
+              <Menu size={18} className="text-gray-600" />
+            </button>
+            <div className="flex items-center gap-2">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center">
+                <Bot size={20} className="text-white" />
+              </div>
+              <div>
+                <h1 className="text-base font-semibold text-gray-800">HealthChat</h1>
+                <p className="text-xs text-gray-400 hidden sm:block">Assistant santé IA</p>
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleNewChat}
+              className="w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+              aria-label="Nouvelle conversation"
+              title="Nouvelle conversation"
+            >
+              <Plus size={18} className="text-gray-600" />
+            </button>
+            <button
+              onClick={() => setShowSettings(true)}
+              className="lg:hidden w-9 h-9 rounded-lg bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+              aria-label="Paramètres"
+            >
+              <Settings size={18} className="text-gray-600" />
+            </button>
+          </div>
+        </header>
 
-          <div className="flex-1 bg-gray-100 rounded-xl px-3 py-2 flex items-end">
-            <textarea
-              ref={textareaRef}
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              placeholder="Votre question santé..."
-              className="flex-1 bg-transparent text-sm text-gray-800 placeholder-gray-400 resize-none outline-none max-h-28"
-              rows={1}
-            />
+        {/* Messages */}
+        <main className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="max-w-3xl mx-auto space-y-4 w-full">
+            {messages.length === 0 && !isLoading && (
+              <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-6">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center mb-4">
+                  <Bot size={32} className="text-white" />
+                </div>
+                <h2 className="text-lg font-semibold text-gray-700 mb-2">
+                  Bonjour{profile.firstName ? ` ${profile.firstName}` : ''} !
+                </h2>
+                <p className="text-sm text-gray-500 max-w-sm">
+                  Posez-moi vos questions de santé. Vous pouvez aussi joindre des images (radios, photos) pour une analyse visuelle.
+                </p>
+              </div>
+            )}
+
+            {messages.map((msg, i) => (
+              <MessageBubble key={i} message={msg} />
+            ))}
+
+            {isLoading && <TypingIndicator />}
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700 flex items-start gap-2">
+                <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+        </main>
+
+        {/* Image Preview */}
+        {attachedImages.length > 0 && (
+          <div className="bg-white border-t border-gray-200 px-4 py-2 flex-shrink-0">
+            <div className="max-w-3xl mx-auto flex gap-2 overflow-x-auto">
+              {attachedImages.map((img, i) => (
+                <div key={i} className="relative flex-shrink-0">
+                  <img
+                    src={img.preview}
+                    alt="Aperçu"
+                    className="w-16 h-16 rounded-lg object-cover border border-gray-200"
+                  />
+                  <button
+                    onClick={() => removeImage(i)}
+                    className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600"
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Input Area */}
+        <div className="bg-white border-t border-gray-200 px-4 py-3 flex-shrink-0">
+          <div className="flex items-end gap-2 max-w-3xl mx-auto">
+            <button
+              onClick={handleImageAttach}
+              className="flex-shrink-0 w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center hover:bg-gray-200 transition-colors"
+              aria-label="Joindre une image"
+            >
+              <Paperclip size={18} className="text-gray-600" />
+            </button>
+
+            <div className="flex-1 bg-gray-100 rounded-xl px-3 py-2 flex items-end">
+              <textarea
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Votre question santé..."
+                className="flex-1 bg-transparent text-sm text-gray-800 placeholder-gray-400 resize-none outline-none max-h-28"
+                rows={1}
+              />
+            </div>
+
+            <button
+              onClick={handleSend}
+              disabled={isLoading || (!input.trim() && attachedImages.length === 0)}
+              className="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              aria-label="Envoyer"
+            >
+              <Send size={18} className="text-white" />
+            </button>
           </div>
 
-          <button
-            onClick={handleSend}
-            disabled={isLoading || (!input.trim() && attachedImages.length === 0)}
-            className="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center hover:bg-blue-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            aria-label="Envoyer"
-          >
-            <Send size={18} className="text-white" />
-          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handleFileChange}
+            className="hidden"
+          />
         </div>
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          onChange={handleFileChange}
-          className="hidden"
-        />
-      </div>
-
-      {/* Disclaimer */}
-      <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 flex-shrink-0">
-        <p className="text-xs text-amber-700 text-center flex items-center justify-center gap-1.5">
-          <AlertTriangle size={14} className="flex-shrink-0" />
-          Cet outil ne remplace pas un avis médical. En urgence, appelez le 15.
-        </p>
+        {/* Disclaimer */}
+        <div className="bg-amber-50 border-t border-amber-200 px-4 py-2 flex-shrink-0">
+          <p className="text-xs text-amber-700 text-center flex items-center justify-center gap-1.5">
+            <AlertTriangle size={14} className="flex-shrink-0" />
+            Cet outil ne remplace pas un avis médical. En urgence, appelez le 15.
+          </p>
+        </div>
       </div>
 
       {/* Onboarding */}
