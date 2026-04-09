@@ -9,7 +9,7 @@ Interface web de santé par IA générative. Posez vos questions de santé à un
 - **Chat IA** : Interrogez une IA sur vos questions de santé via une interface de messagerie intuitive
 - **Analyse d'images** : Envoyez des radios, photos du corps, etc. pour une analyse visuelle par l'IA
 - **Onboarding** : Renseignez votre profil (prénom, âge, poids, antécédents) pour des réponses personnalisées
-- **Multi-modèles** : Support OpenAI (GPT-4.1 avec vision) et Ollama (modèles open source)
+- **Multi-modèles** : Support OpenAI (GPT-5.4 avec vision) et Ollama (modèles open source)
 - **Mobile-first** : Interface responsive optimisée pour smartphone
 - **Stockage local** : Toutes les données restent sur votre navigateur (localStorage)
 - **Déploiement statique** : Compatible Vercel, Netlify, GitHub Pages
@@ -24,8 +24,8 @@ Interface web de santé par IA générative. Posez vos questions de santé à un
 
 ```bash
 # 1. Cloner le dépôt
-git clone https://github.com/BenjaminPolge/TestJDNSante.git
-cd TestJDNSante
+git clone https://github.com/BenjaminPolge/HealthChat.git
+cd HealthChat
 
 # 2. Installer les dépendances
 npm install
@@ -55,7 +55,7 @@ Cliquez sur le bouton ⚙️ en haut à droite pour accéder aux paramètres :
 #### Option 1 : OpenAI (par défaut)
 1. Sélectionnez **OpenAI**
 2. Entrez votre **clé API OpenAI** (commence par `sk-...`)
-3. Le modèle par défaut est `gpt-4.1` (supporte la vision pour l'analyse d'images)
+3. Le modèle par défaut est `gpt-5.4` (supporte la vision pour l'analyse d'images)
 
 > Pour obtenir une clé API : [platform.openai.com/api-keys](https://platform.openai.com/api-keys)
 
